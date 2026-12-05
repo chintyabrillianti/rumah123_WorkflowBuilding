@@ -21,6 +21,14 @@ This project demonstrates how AI and workflow automation can support a more effi
 
 ## Technology Stack
 
+## AI Prompt Documentation
+
+The prompt used for Instagram content generation is documented in:
+
+`prompts/instagram-content-generation.md`
+
+This file contains the actual prompt implementation used in the Google Gemini API request.
+
 | Technology | Purpose |
 |---|---|
 | n8n Community Edition | Workflow automation |
@@ -154,7 +162,9 @@ Further improvements can include scheduled execution, more portable storage conf
 ```text
 rumah123_WorkflowBuilding/
 ├── README.md
-└── rumah123-instagram-generator.json
+├── rumah123-instagram-generator.json
+└── prompts/
+    └── instagram-content-generation.md
 ```
 
 ## Disclaimer
