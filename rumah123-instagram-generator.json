@@ -1,0 +1,577 @@
+{
+  "name": "Weekly IG Property News Generator",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -368,
+        16
+      ],
+      "id": "3152777a-e4cf-43ae-9aa3-bb3fa13d7ee1",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "url": "https://www.detik.com/properti/rss",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -144,
+        16
+      ],
+      "id": "90534956-a053-4e11-ad87-b122a6973a09",
+      "name": "RSS - detikProperti"
+    },
+    {
+      "parameters": {
+        "url": "https://www.antaranews.com/rss/ekonomi-bisnis.xml",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.rssFeedRead",
+      "typeVersion": 1.2,
+      "position": [
+        -144,
+        192
+      ],
+      "id": "704f9f81-4d6d-41d3-b428-0991fe6da5d0",
+      "name": "RSS - ANTARA"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        144,
+        128
+      ],
+      "id": "85df7612-7ece-4bcd-a630-c10e3ea5b02e",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nconst seenUrls = new Set();\nconst seenTitles = new Set();\n\nconst keywords = [\n  'rumah',\n  'properti',\n  'hunian',\n  'perumahan',\n  'apartemen',\n  'subsidi',\n  'kpr',\n  'developer',\n  'desain rumah',\n  'interior',\n  'arsitektur',\n  'kawasan',\n  'tanah',\n  'bangunan'\n];\n\nconst excludedKeywords = [\n  'lowongan kerja',\n  'hasil pertandingan',\n  'sepak bola',\n  'kriminal',\n  'kecelakaan'\n];\n\nfunction normalizeText(value) {\n  return String(value || '')\n    .toLowerCase()\n    .replace(/<[^>]*>/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction normalizeUrl(value) {\n  try {\n    const url = new URL(value);\n    url.hash = '';\n    return url.toString().replace(/\\/$/, '').toLowerCase();\n  } catch {\n    return String(value || '').trim().toLowerCase();\n  }\n}\n\nconst now = Date.now();\nconst sevenDays = 7 * 24 * 60 * 60 * 1000;\n\nconst articles = items\n  .map(item => {\n    const data = item.json;\n\n    return {\n      ...data,\n      title: data.title || '',\n      url: data.link || data.url || '',\n      content: data.contentSnippet || data.content || data.description || '',\n      published: data.isoDate || data.pubDate || data.published || ''\n    };\n  })\n  .filter(article => {\n    if (!article.title || !article.url) return false;\n\n    const title = normalizeText(article.title);\n    const content = normalizeText(article.content);\n    const combined = `${title} ${content}`;\n\n    if (excludedKeywords.some(word => combined.includes(word))) {\n      return false;\n    }\n\n    if (!keywords.some(word => combined.includes(word))) {\n      return false;\n    }\n\n    if (article.published) {\n      const date = new Date(article.published).getTime();\n\n      if (!Number.isNaN(date) && now - date > sevenDays) {\n        return false;\n      }\n    }\n\n    const url = normalizeUrl(article.url);\n\n    if (seenUrls.has(url) || seenTitles.has(title)) {\n      return false;\n    }\n\n    seenUrls.add(url);\n    seenTitles.add(title);\n\n    return true;\n  })\n  .slice(0, 5);\n\nreturn articles.map(article => ({\n  json: article\n}));\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        368,
+        128
+      ],
+      "id": "57dce329-ae1b-40a6-865b-3bcc07ee7851",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  contents: [{\n    role: \"user\",\n    parts: [{\n      text: \"Buat konten Instagram Rumah123 berdasarkan 5 artikel berikut. Buat satu post untuk setiap artikel, tepat 7 slide per post. Gunakan bahasa Indonesia profesional dan menarik. Jangan mengarang fakta, angka, harga, atau kebijakan. Sertakan caption, 5-10 hashtag, URL sumber, dan catatan verifikasi. Semua post berstatus needs_human_review. Kembalikan JSON dengan struktur posts, source_name, source_title, source_url, content_angle, slides, caption, hashtags, fact_check_notes, verification_status. Artikel: \" + JSON.stringify($input.all().map(item => item.json))\n    }]\n  }],\n  generationConfig: {\n    temperature: 0.4,\n    responseMimeType: \"application/json\"\n  }\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1264,
+        144
+      ],
+      "id": "a6730fc7-7f75-44af-a27c-b99e3027d1c7",
+      "name": "HTTP Request",
+      "executeOnce": true,
+      "retryOnFail": true,
+      "waitBetweenTries": 5000,
+      "credentials": {
+        "httpHeaderAuth": {
+          "id": "wQWt4koaEzOb1d4G",
+          "name": "Header Auth account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst response = $input.first().json;\n\nconst responseText =\n  response.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!responseText) {\n  throw new Error(\"Respons teks Gemini tidak ditemukan.\");\n}\n\n// Bersihkan kemungkinan Markdown code fence\nconst cleanedText = responseText\n  .replace(/```json\\s*/gi, \"\")\n  .replace(/```\\s*/g, \"\")\n  .trim();\n\n// Parse JSON dengan error handling\nlet parsed;\n\ntry {\n  parsed = JSON.parse(cleanedText);\n} catch (error) {\n  throw new Error(\n    \"Output Gemini bukan JSON valid. Detail: \" + error.message +\n    \". Periksa respons mentah Gemini pada node HTTP Request.\"\n  );\n}\n\nif (!Array.isArray(parsed.posts)) {\n  throw new Error(\"Output Gemini tidak memiliki array posts.\");\n}\n\nconst validated = parsed.posts.map((post, index) => {\n  const errors = [];\n\n  if (!post.source_title) {\n    errors.push(\"Missing source title\");\n  }\n\n  if (!post.source_url) {\n    errors.push(\"Missing source URL\");\n  }\n\n  if (!post.content_angle) {\n    errors.push(\"Missing content angle\");\n  }\n\n  if (!Array.isArray(post.slides) || post.slides.length !== 7) {\n    errors.push(\"Carousel must contain exactly 7 slides\");\n  }\n\n  if (!post.caption) {\n    errors.push(\"Missing caption\");\n  }\n\n  let hashtags = post.hashtags;\n\n  if (typeof hashtags === \"string\") {\n    hashtags = hashtags.match(/#[\\p{L}\\p{N}_]+/gu) || [];\n  }\n\n  if (\n    !Array.isArray(hashtags) ||\n    hashtags.length < 5 ||\n    hashtags.length > 10\n  ) {\n    errors.push(\"Hashtags must contain 5-10 items\");\n  }\n\n  if (!post.fact_check_notes) {\n    errors.push(\"Missing fact-check notes\");\n  }\n\n  return {\n    json: {\n      post_number: index + 1,\n      ...post,\n      hashtags,\n      validation_status:\n        errors.length === 0 ? \"passed\" : \"failed\",\n      validation_errors: errors,\n      ready_for_human_review:\n        errors.length === 0 &&\n        post.verification_status === \"needs_human_review\"\n    }\n  };\n});\n\nreturn validated;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1392,
+        320
+      ],
+      "id": "65c841cc-fa70-44e3-9404-c8837f91637d",
+      "name": "Validate AI Content"
+    },
+    {
+      "parameters": {
+        "operation": "toJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        1520,
+        144
+      ],
+      "id": "c10412c8-670b-4943-9a3b-3cdccf7778a0",
+      "name": "Convert to File"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "C:\\Users\\Chintya\\.n8n-files\\weekly_property_content.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1696,
+        160
+      ],
+      "id": "d9bfa419-709b-48aa-ac25-2c72a0fa71ca",
+      "name": "Read/Write Files from Disk"
+    },
+    {
+      "parameters": {
+        "fileSelector": "C:\\Users\\Chintya\\.n8n-files\\processed_articles.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        496,
+        320
+      ],
+      "id": "e27e8c28-1149-424f-b4d0-61f1229146c9",
+      "name": "Read/Write Files from Disk1",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        672,
+        320
+      ],
+      "id": "9a5706bd-c2d9-41eb-82bd-31ec407c2f01",
+      "name": "Extract from File"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        800,
+        144
+      ],
+      "id": "1a7ad4d3-e3b5-458e-b741-9034779a7cd9",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\n// Ambil artikel RSS\nconst articles = items.filter(item =>\n  typeof item.json.url === 'string' &&\n  item.json.url.trim() !== ''\n);\n\n// Ambil riwayat URL dari struktur data aktual\nconst historyItem = items.find(item =>\n  Array.isArray(item.json.data) &&\n  Array.isArray(item.json.data[0]?.processed_urls)\n);\n\nconst processedUrls = new Set(\n  historyItem?.json.data?.[0]?.processed_urls || []\n);\n\n// Normalisasi URL\nfunction normalizeUrl(value) {\n  return String(value || '')\n    .trim()\n    .split('#')[0]\n    .replace(\n      /([?&])(utm_source|utm_medium|utm_campaign|utm_term|utm_content)=[^&]*/gi,\n      ''\n    )\n    .replace(/[?&]$/, '')\n    .replace(/\\/$/, '')\n    .toLowerCase();\n}\n\n// Filter artikel yang belum pernah diproses\nconst newArticles = articles.filter(article =>\n  !processedUrls.has(normalizeUrl(article.json.url))\n);\n\nreturn newArticles;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        944,
+        320
+      ],
+      "id": "c97d0996-04b7-4703-9d08-bcce7925cdb7",
+      "name": "Deduplicate Articles",
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nfunction normalizeUrl(value) {\n  return String(value || '')\n    .trim()\n    .split('#')[0]\n    .replace(\n      /([?&])(utm_source|utm_medium|utm_campaign|utm_term|utm_content)=[^&]*/gi,\n      ''\n    )\n    .replace(/[?&]$/, '')\n    .replace(/\\/$/, '')\n    .toLowerCase();\n}\n\nconst successfulUrls = items\n  .filter(item =>\n    item.json.validation_status === 'passed' &&\n    item.json.ready_for_human_review === true &&\n    typeof item.json.source_url === 'string' &&\n    item.json.source_url.trim() !== ''\n  )\n  .map(item => normalizeUrl(item.json.source_url));\n\nconst uniqueUrls = [...new Set(successfulUrls)];\n\nreturn [{\n  json: {\n    new_processed_urls: uniqueUrls,\n    total_new_processed: uniqueUrls.length\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1584,
+        384
+      ],
+      "id": "94934dd5-66ca-4ada-bae9-7c350e3c5b63",
+      "name": "Prepare Processed URLs"
+    },
+    {
+      "parameters": {
+        "fileSelector": "C:\\Users\\Chintya\\.n8n-files\\processed_articles.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1648,
+        672
+      ],
+      "id": "2576e3ec-47f6-4315-8de6-9ac1d7707986",
+      "name": "Read/Write Files from Disk2",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "fromJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.extractFromFile",
+      "typeVersion": 1.2,
+      "position": [
+        1808,
+        672
+      ],
+      "id": "5c7fee5b-51fc-4def-bf57-86c483863023",
+      "name": "Extract from File1"
+    },
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.3,
+      "position": [
+        1952,
+        400
+      ],
+      "id": "d74be99e-de36-468a-b98a-9e901de2cef0",
+      "name": "Merge History"
+    },
+    {
+      "parameters": {
+        "jsCode": "\nconst items = $input.all();\n\nconst newItem = items.find(item =>\n  Array.isArray(item.json.new_processed_urls)\n);\n\nconst oldItem = items.find(item =>\n  Array.isArray(item.json.data?.processed_urls)\n);\n\nconst oldUrls = oldItem?.json.data?.processed_urls || [];\nconst newUrls = newItem?.json.new_processed_urls || [];\n\nconst combined = [...new Set([...oldUrls, ...newUrls])];\n\nreturn [{\n  json: {\n    processed_urls: combined,\n    total_processed: combined.length,\n    newly_added: newUrls.length\n  }\n}];\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2112,
+        400
+      ],
+      "id": "cf5d5cad-e690-4d8c-b5c0-6be88d73ef0c",
+      "name": "Combine Processed URLs",
+      "executeOnce": true
+    },
+    {
+      "parameters": {
+        "operation": "toJson",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        2256,
+        400
+      ],
+      "id": "f191efaf-f05f-462d-80dc-b4dbc136180e",
+      "name": "Convert to File1"
+    },
+    {
+      "parameters": {
+        "operation": "write",
+        "fileName": "C:\\Users\\Chintya\\.n8n-files\\processed_articles.json",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        2416,
+        400
+      ],
+      "id": "fc5433b8-cc0f-4148-9217-62ee210a0787",
+      "name": "Read/Write Files from Disk3"
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 4
+          },
+          "conditions": [
+            {
+              "id": "7f7883e2-7d3d-4754-8d39-3eadc242d5ff",
+              "leftValue": "={{ $json.url }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "looseTypeValidation": "={{ false }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.4,
+      "position": [
+        1088,
+        160
+      ],
+      "id": "9ca7152a-402c-4fd8-b7cc-788985f3b7c1",
+      "name": "If"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "RSS - detikProperti",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "RSS - ANTARA",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS - detikProperti": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "RSS - ANTARA": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk1",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "Validate AI Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validate AI Content": {
+      "main": [
+        [
+          {
+            "node": "Convert to File",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Prepare Processed URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk1": {
+      "main": [
+        [
+          {
+            "node": "Extract from File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Deduplicate Articles",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Deduplicate Articles": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Processed URLs": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge History",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Read/Write Files from Disk2": {
+      "main": [
+        [
+          {
+            "node": "Extract from File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract from File1": {
+      "main": [
+        [
+          {
+            "node": "Merge History",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge History": {
+      "main": [
+        [
+          {
+            "node": "Combine Processed URLs",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Combine Processed URLs": {
+      "main": [
+        [
+          {
+            "node": "Convert to File1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert to File1": {
+      "main": [
+        [
+          {
+            "node": "Read/Write Files from Disk3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "d7590c97-8f50-4fd3-b8d1-a6a148f6aa43",
+  "meta": {
+    "instanceId": "dc57bae1269654ecafdeccb8002a21b21158cc6d1fbf648a14d748cb1e62379e"
+  },
+  "nodeGroups": [],
+  "id": "PXN4QDystxvs7ZgN",
+  "tags": []
+}
