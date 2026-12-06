@@ -6,10 +6,10 @@
       "type": "n8n-nodes-base.manualTrigger",
       "typeVersion": 1,
       "position": [
-        -368,
-        16
+        0,
+        0
       ],
-      "id": "3152777a-e4cf-43ae-9aa3-bb3fa13d7ee1",
+      "id": "ea1fb663-31c8-4bd4-9bf6-bca07ca306de",
       "name": "When clicking ‘Execute workflow’"
     },
     {
@@ -20,10 +20,10 @@
       "type": "n8n-nodes-base.rssFeedRead",
       "typeVersion": 1.2,
       "position": [
-        -144,
-        16
+        224,
+        0
       ],
-      "id": "90534956-a053-4e11-ad87-b122a6973a09",
+      "id": "bf3e86e0-5aea-4709-9dfa-0125cc3fe467",
       "name": "RSS - detikProperti"
     },
     {
@@ -34,10 +34,10 @@
       "type": "n8n-nodes-base.rssFeedRead",
       "typeVersion": 1.2,
       "position": [
-        -144,
-        192
+        224,
+        176
       ],
-      "id": "704f9f81-4d6d-41d3-b428-0991fe6da5d0",
+      "id": "7a88e2a7-176b-48f5-99a5-3e3e330330b4",
       "name": "RSS - ANTARA"
     },
     {
@@ -45,23 +45,23 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.3,
       "position": [
-        144,
-        128
+        512,
+        112
       ],
-      "id": "85df7612-7ece-4bcd-a630-c10e3ea5b02e",
+      "id": "4baff9b1-df12-423e-aac7-36d79fd2df11",
       "name": "Merge"
     },
     {
       "parameters": {
-        "jsCode": "\nconst items = $input.all();\n\nconst seenUrls = new Set();\nconst seenTitles = new Set();\n\nconst keywords = [\n  'rumah',\n  'properti',\n  'hunian',\n  'perumahan',\n  'apartemen',\n  'subsidi',\n  'kpr',\n  'developer',\n  'desain rumah',\n  'interior',\n  'arsitektur',\n  'kawasan',\n  'tanah',\n  'bangunan'\n];\n\nconst excludedKeywords = [\n  'lowongan kerja',\n  'hasil pertandingan',\n  'sepak bola',\n  'kriminal',\n  'kecelakaan'\n];\n\nfunction normalizeText(value) {\n  return String(value || '')\n    .toLowerCase()\n    .replace(/<[^>]*>/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction normalizeUrl(value) {\n  try {\n    const url = new URL(value);\n    url.hash = '';\n    return url.toString().replace(/\\/$/, '').toLowerCase();\n  } catch {\n    return String(value || '').trim().toLowerCase();\n  }\n}\n\nconst now = Date.now();\nconst sevenDays = 7 * 24 * 60 * 60 * 1000;\n\nconst articles = items\n  .map(item => {\n    const data = item.json;\n\n    return {\n      ...data,\n      title: data.title || '',\n      url: data.link || data.url || '',\n      content: data.contentSnippet || data.content || data.description || '',\n      published: data.isoDate || data.pubDate || data.published || ''\n    };\n  })\n  .filter(article => {\n    if (!article.title || !article.url) return false;\n\n    const title = normalizeText(article.title);\n    const content = normalizeText(article.content);\n    const combined = `${title} ${content}`;\n\n    if (excludedKeywords.some(word => combined.includes(word))) {\n      return false;\n    }\n\n    if (!keywords.some(word => combined.includes(word))) {\n      return false;\n    }\n\n    if (article.published) {\n      const date = new Date(article.published).getTime();\n\n      if (!Number.isNaN(date) && now - date > sevenDays) {\n        return false;\n      }\n    }\n\n    const url = normalizeUrl(article.url);\n\n    if (seenUrls.has(url) || seenTitles.has(title)) {\n      return false;\n    }\n\n    seenUrls.add(url);\n    seenTitles.add(title);\n\n    return true;\n  })\n  .slice(0, 5);\n\nreturn articles.map(article => ({\n  json: article\n}));\n"
+        "jsCode": "const items = $input.all();\n\nconst seenUrls = new Set();\nconst seenTitles = new Set();\n\nconst keywords = [\n  'rumah',\n  'properti',\n  'hunian',\n  'perumahan',\n  'apartemen',\n  'subsidi',\n  'kpr',\n  'developer',\n  'desain rumah',\n  'interior',\n  'arsitektur',\n  'kawasan',\n  'tanah',\n  'bangunan'\n];\n\nconst excludedKeywords = [\n  'lowongan kerja',\n  'hasil pertandingan',\n  'sepak bola',\n  'kriminal',\n  'kecelakaan'\n];\n\nfunction normalizeText(value) {\n  return String(value || '')\n    .toLowerCase()\n    .replace(/<[^>]*>/g, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction cleanSnippet(value) {\n  return String(value || '')\n    .replace(/<[^>]*>/g, ' ')\n    .replace(/&nbsp;/gi, ' ')\n    .replace(/&amp;/gi, '&')\n    .replace(/&quot;/gi, '\"')\n    .replace(/&#39;/gi, \"'\")\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction parseHttpUrl(value) {\n  const raw = String(value || '').trim();\n  if (!raw || /\\s/.test(raw)) return null;\n  const match = raw.match(/^(https?):\\/\\/([^\\/?#]+)(\\/[^?#]*)?(\\?[^#]*)?(#.*)?$/i);\n  if (!match) return null;\n  const protocol = match[1].toLowerCase() + ':';\n  const authority = match[2];\n  const hostPort = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;\n  const host = hostPort.replace(/:\\d+$/, '').toLowerCase();\n  if (!host || !host.includes('.') || host.startsWith('.') || host.endsWith('.') || host.includes('..')) {\n    return null;\n  }\n  if (!/^[a-z0-9.-]+$/i.test(host)) return null;\n  const portMatch = hostPort.match(/:(\\d+)$/);\n  if (portMatch) {\n    const port = Number(portMatch[1]);\n    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;\n  }\n  return {\n    protocol,\n    host,\n    authority: hostPort.toLowerCase(),\n    pathname: match[3] || '',\n    search: match[4] || '',\n    hash: match[5] || ''\n  };\n}\n\nfunction isValidHttpUrl(value) {\n  return parseHttpUrl(value) !== null;\n}\n\nfunction normalizeUrl(value) {\n  const parsed = parseHttpUrl(value);\n  if (!parsed) {\n    return String(value || '').trim().toLowerCase();\n  }\n  let query = '';\n  if (parsed.search && parsed.search.length > 1) {\n    const kept = parsed.search\n      .slice(1)\n      .split('&')\n      .filter(Boolean)\n      .filter(part => {\n        const eq = part.indexOf('=');\n        const key = (eq >= 0 ? part.slice(0, eq) : part).toLowerCase();\n        return !/^(utm_source|utm_medium|utm_campaign|utm_term|utm_content)$/.test(key);\n      });\n    if (kept.length > 0) {\n      query = '?' + kept.join('&');\n    }\n  }\n  const cleanPath = parsed.pathname.replace(/\\/+$/, '');\n  return `${parsed.protocol}//${parsed.authority}${cleanPath}${query}`.toLowerCase();\n}\n\nfunction inferSourceName(rawUrl, fallbackCreator) {\n  const parsed = parseHttpUrl(rawUrl);\n  if (parsed) {\n    if (parsed.host.includes('detik.com')) return 'Detik Properti';\n    if (parsed.host.includes('antaranews.com')) return 'ANTARA News';\n    return fallbackCreator || parsed.host.replace(/^www\\./, '');\n  }\n  return fallbackCreator || 'Sumber Berita';\n}\n\nconst now = Date.now();\nconst sevenDays = 7 * 24 * 60 * 60 * 1000;\n\nconst articles = items\n  .map(item => {\n    const data = item.json;\n    const rawUrl = data.link || data.url || '';\n    const rawContent = data.contentSnippet || data.content || data.description || '';\n\n    return {\n      ...data,\n      source_name: data.source_name || inferSourceName(rawUrl, data.creator),\n      title: cleanSnippet(data.title || ''),\n      url: rawUrl,\n      content: cleanSnippet(rawContent),\n      rss_snippet: cleanSnippet(rawContent),\n      published: data.isoDate || data.pubDate || data.published || ''\n    };\n  })\n  .filter(article => {\n    if (!article.title || !article.url) return false;\n\n    const title = normalizeText(article.title);\n    const content = normalizeText(article.content);\n    const combined = `${title} ${content}`;\n\n    if (excludedKeywords.some(word => combined.includes(word))) {\n      return false;\n    }\n\n    if (!keywords.some(word => combined.includes(word))) {\n      return false;\n    }\n\n    if (article.published) {\n      const date = new Date(article.published).getTime();\n\n      if (!Number.isNaN(date) && now - date > sevenDays) {\n        return false;\n      }\n    }\n\n    const url = normalizeUrl(article.url);\n\n    if (seenUrls.has(url) || seenTitles.has(title)) {\n      return false;\n    }\n\n    seenUrls.add(url);\n    seenTitles.add(title);\n\n    return true;\n  });\n\nreturn articles.map(article => ({\n  json: article\n}));\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        368,
-        128
+        736,
+        112
       ],
-      "id": "57dce329-ae1b-40a6-865b-3bcc07ee7851",
+      "id": "56ebbd91-6805-4da7-b7aa-0451b694f626",
       "name": "Code in JavaScript"
     },
     {
@@ -81,16 +81,16 @@
         },
         "sendBody": true,
         "specifyBody": "json",
-        "jsonBody": "={{ JSON.stringify({\n  contents: [{\n    role: \"user\",\n    parts: [{\n      text: \"Buat konten Instagram Rumah123 berdasarkan 5 artikel berikut. Buat satu post untuk setiap artikel, tepat 7 slide per post. Gunakan bahasa Indonesia profesional dan menarik. Jangan mengarang fakta, angka, harga, atau kebijakan. Sertakan caption, 5-10 hashtag, URL sumber, dan catatan verifikasi. Semua post berstatus needs_human_review. Kembalikan JSON dengan struktur posts, source_name, source_title, source_url, content_angle, slides, caption, hashtags, fact_check_notes, verification_status. Artikel: \" + JSON.stringify($input.all().map(item => item.json))\n    }]\n  }],\n  generationConfig: {\n    temperature: 0.4,\n    responseMimeType: \"application/json\"\n  }\n}) }}",
+        "jsonBody": "={{ JSON.stringify({\n  contents: [{\n    role: \"user\",\n    parts: [{\n      text: \"ROLE:\\nAnda adalah Senior Social Media Content Strategist dan Property Content Editor yang memahami industri properti Indonesia.\\n\\nBRAND RUMAH123 (Rumah123):\\n- Professional dan trustworthy.\\n- Modern, friendly, dan relatable.\\n- Informatif sekaligus engaging, tidak terlalu promotional, dan mengutamakan akurasi informasi.\\n\\nTUGAS:\\nBuat tepat satu post Instagram carousel (tepat 7 slide) untuk setiap artikel berita pada daftar input di bawah ini.\\n\\nCONTENT RULES & ANTI-HALUSINASI (WAJIB):\\n1. Semua klaim pada content_angle, headline, Slide 1-7, dan caption HARUS bersumber dari data artikel yang diberikan (source_title, extracted_content, rss_snippet).\\n2. Dilarang keras menciptakan atau menebak angka, harga, suku bunga, kebijakan, jadwal, kutipan narasumber, lokasi, nama pihak, atau kesimpulan yang tidak tertulis di sumber.\\n3. Bedakan dengan jelas antara fakta eksplisit dari sumber, interpretasi yang wajar, dan informasi yang tidak tersedia. Jangan pernah menyatakan interpretasi atau asumsi sebagai fakta.\\n4. Jangan menggunakan kalimat generik/filler hanya untuk memenuhi 7 slide.\\n5. Jika content_status bernilai \\\"limited\\\" atau informasi sumber tidak cukup untuk suatu bagian, JANGAN mengarang; sampaikan fakta yang benar-benar tersedia secara jujur dan tandai keterbatasan tersebut secara eksplisit pada fact_check_notes untuk human review.\\n\\nCAROUSEL STRUCTURE (7 SLIDE DENGAN FUNGSI INFORMASI BERBEDA):\\n- Slide 1 — Headline: Judul yang menarik, spesifik, dan akurat berdasarkan fakta sumber (bukan clickbait yang menyesatkan).\\n- Slide 2 — Main Facts: Fakta inti / pokok berita utama dari artikel.\\n- Slide 3 — Context: Latar belakang atau konteks kejadian/isu yang memang tersedia di sumber.\\n- Slide 4 — Supporting Details: Angka, lokasi, pihak terkait, proses, atau detail penting yang benar-benar disebutkan sumber.\\n- Slide 5 — Implications: Dampak atau relevansi berita yang didukung oleh isi artikel. Jika tidak tersedia di sumber, sampaikan keterbatasannya tanpa berspekulasi.\\n- Slide 6 — Useful Insight: Insight substantif yang membantu pembaca memahami berita secara nyata, BUKAN teaser, bukan kalimat promosi, dan bukan pertanyaan generik.\\n- Slide 7 — CTA: Ajakan natural dan sopan untuk berdiskusi, membagikan informasi, atau mengikuti update Rumah123.\\n\\nANTI-REPETITION:\\n- Setiap slide wajib memiliki fungsi informasi yang berbeda.\\n- Dilarang mengulang fakta yang sama di beberapa slide dengan susunan kata berbeda.\\n- Dilarang mengisi slide dengan kalimat filler kosong.\\n\\nCAPTION:\\n- Bahasa Indonesia yang informatif, engaging, dan menjadi pelengkap carousel.\\n- Jangan mengulang seluruh isi slide secara verbatim.\\n- Jangan mengandung klaim di luar sumber.\\n- JANGAN menuliskan hashtag di dalam teks caption; seluruh hashtag hanya ditempatkan pada field hashtags (array berisi 5-10 string berawalan #).\\n\\nFACT CHECK & VERIFICATION:\\n- source_url wajib menyalin persis nilai source_url dari artikel input.\\n- fact_check_notes wajib memeriksa seluruh klaim penting pada headline, setiap slide (Slide 1-7), content_angle, dan caption terhadap teks sumber. Format wajib:\\n  \\\"Terverifikasi: [daftar klaim/angka/lokasi/fakta yang cocok dengan sumber] | Belum dapat diverifikasi: [klaim/interpretasi yang perlu cek ulang editor atau 'Tidak ada'] | Informasi tidak tersedia di sumber: [aspek yang tidak dijelaskan sumber / catatan jika content_status limited]\\\".\\n- verification_status wajib bernilai \\\"needs_human_review\\\" untuk semua post.\\n\\nFORMAT OUTPUT JSON VALID (tanpa markdown code fence, semua key memakai tanda kutip ganda):\\n{\\\"posts\\\":[{\\\"source_name\\\":\\\"...\\\",\\\"source_title\\\":\\\"...\\\",\\\"source_url\\\":\\\"...\\\",\\\"content_angle\\\":\\\"...\\\",\\\"slides\\\":[\\\"Slide 1: ...\\\",\\\"Slide 2: ...\\\",\\\"Slide 3: ...\\\",\\\"Slide 4: ...\\\",\\\"Slide 5: ...\\\",\\\"Slide 6: ...\\\",\\\"Slide 7: ...\\\"],\\\"caption\\\":\\\"...\\\",\\\"hashtags\\\":[\\\"#...\\\"],\\\"fact_check_notes\\\":\\\"Terverifikasi: ... | Belum dapat diverifikasi: ... | Informasi tidak tersedia di sumber: ...\\\",\\\"verification_status\\\":\\\"needs_human_review\\\"}]}\\n\\nArtikel sumber: \" + JSON.stringify($input.all().map(item => ({\n        source_name: item.json.source_name,\n        source_title: item.json.source_title,\n        source_url: item.json.source_url,\n        published: item.json.published,\n        content_source: item.json.content_source,\n        content_status: item.json.content_status,\n        fetch_note: item.json.fetch_note,\n        rss_snippet: item.json.rss_snippet,\n        extracted_content: item.json.extracted_content\n      })))\n    }]\n  }],\n  generationConfig: {\n    temperature: 0.4,\n    responseMimeType: \"application/json\"\n  }\n}) }}",
         "options": {}
       },
       "type": "n8n-nodes-base.httpRequest",
       "typeVersion": 4.5,
       "position": [
-        1264,
-        144
+        1632,
+        128
       ],
-      "id": "a6730fc7-7f75-44af-a27c-b99e3027d1c7",
+      "id": "db57a7e5-5aa8-4ce5-96fc-a75ce6185aea",
       "name": "HTTP Request",
       "executeOnce": true,
       "retryOnFail": true,
@@ -104,15 +104,15 @@
     },
     {
       "parameters": {
-        "jsCode": "\nconst response = $input.first().json;\n\nconst responseText =\n  response.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!responseText) {\n  throw new Error(\"Respons teks Gemini tidak ditemukan.\");\n}\n\n// Bersihkan Markdown code fence\nlet cleanedText = responseText\n  .replace(/```json\\s*/gi, \"\")\n  .replace(/```\\s*/g, \"\")\n  .trim();\n\n// Perbaiki trailing comma sebelum parsing JSON\ncleanedText = cleanedText.replace(\n  /,\\s*([}\\]])/g,\n  \"$1\"\n);\n// Perbaiki key content_angle yang tidak diberi tanda kutip oleh Gemini\ncleanedText = cleanedText.replace(\n  /([{,]\\s*)_content_angle\\s*:/g,\n  '$1\"content_angle\":'\n);\n\n// Hapus trailing comma yang tidak valid dalam JSON\ncleanedText = cleanedText.replace(/,\\s*([}\\]])/g, \"$1\");\n\n// Parse JSON\nlet parsed;\n\ntry {\n  parsed = JSON.parse(cleanedText);\n} catch (error) {\n  throw new Error(\n    \"Output Gemini bukan JSON valid: \" + error.message\n  );\n}\n\n// Normalisasi struktur output Gemini\nlet posts;\n\nif (Array.isArray(parsed)) {\n  posts = parsed.flatMap(item =>\n    Array.isArray(item.posts) ? item.posts : [item]\n  );\n} else if (Array.isArray(parsed.posts)) {\n  posts = parsed.posts;\n} else {\n  throw new Error(\"Array posts tidak ditemukan.\");\n}\n\n// Validasi setiap post\nconst validated = posts.map((post, index) => {\n  const errors = [];\n\n  if (!post.source_title) {\n    errors.push(\"Missing source title\");\n  }\n\n  if (!post.source_url) {\n    errors.push(\"Missing source URL\");\n  }\n\n  if (!post.content_angle) {\n    errors.push(\"Missing content angle\");\n  }\n\n  if (!Array.isArray(post.slides) || post.slides.length !== 7) {\n    errors.push(\"Carousel must contain exactly 7 slides\");\n  }\n\n  if (!post.caption) {\n    errors.push(\"Missing caption\");\n  }\n\n  let hashtags = post.hashtags;\n\n  if (typeof hashtags === \"string\") {\n    hashtags = hashtags.match(/#[\\p{L}\\p{N}_]+/gu) || [];\n  }\n\n  if (\n    !Array.isArray(hashtags) ||\n    hashtags.length < 5 ||\n    hashtags.length > 10\n  ) {\n    errors.push(\"Hashtags must contain 5-10 items\");\n  }\n\n  if (!post.fact_check_notes) {\n    errors.push(\"Missing fact-check notes\");\n  }\n\n  return {\n    json: {\n      post_number: index + 1,\n      ...post,\n      hashtags,\n      validation_status:\n        errors.length === 0 ? \"passed\" : \"failed\",\n      validation_errors: errors,\n      ready_for_human_review:\n        errors.length === 0 &&\n        post.verification_status === \"needs_human_review\"\n    }\n  };\n});\n\nreturn validated;\n"
+        "jsCode": "const response = $input.first().json;\n\nconst responseText =\n  response.candidates?.[0]?.content?.parts?.[0]?.text;\n\nif (!responseText) {\n  throw new Error(\"Respons teks Gemini tidak ditemukan.\");\n}\n\n// Bersihkan Markdown code fence\nlet cleanedText = responseText\n  .replace(/```json\\s*/gi, \"\")\n  .replace(/```\\s*/g, \"\")\n  .trim();\n\n// Perbaiki trailing comma dan key tanpa kutip\ncleanedText = cleanedText.replace(/,\\s*([}\\]])/g, \"$1\");\ncleanedText = cleanedText.replace(\n  /([{,]\\s*)_content_angle\\s*:/g,\n  '$1\"content_angle\":'\n);\ncleanedText = cleanedText.replace(/,\\s*([}\\]])/g, \"$1\");\n\nlet parsed;\ntry {\n  parsed = JSON.parse(cleanedText);\n} catch (error) {\n  throw new Error(\"Output Gemini bukan JSON valid: \" + error.message);\n}\n\nlet posts;\nif (Array.isArray(parsed)) {\n  posts = parsed.flatMap(item =>\n    Array.isArray(item.posts) ? item.posts : [item]\n  );\n} else if (Array.isArray(parsed.posts)) {\n  posts = parsed.posts;\n} else {\n  throw new Error(\"Array posts tidak ditemukan.\");\n}\n\nfunction parseHttpUrl(value) {\n  const raw = String(value || '').trim();\n  if (!raw || /\\s/.test(raw)) return null;\n  const match = raw.match(/^(https?):\\/\\/([^\\/?#]+)(\\/[^?#]*)?(\\?[^#]*)?(#.*)?$/i);\n  if (!match) return null;\n  const protocol = match[1].toLowerCase() + ':';\n  const authority = match[2];\n  const hostPort = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;\n  const host = hostPort.replace(/:\\d+$/, '').toLowerCase();\n  if (!host || !host.includes('.') || host.startsWith('.') || host.endsWith('.') || host.includes('..')) {\n    return null;\n  }\n  if (!/^[a-z0-9.-]+$/i.test(host)) return null;\n  const portMatch = hostPort.match(/:(\\d+)$/);\n  if (portMatch) {\n    const port = Number(portMatch[1]);\n    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;\n  }\n  return {\n    protocol,\n    host,\n    authority: hostPort.toLowerCase(),\n    pathname: match[3] || '',\n    search: match[4] || '',\n    hash: match[5] || ''\n  };\n}\n\nfunction isValidHttpUrl(value) {\n  return parseHttpUrl(value) !== null;\n}\n\nfunction normalizeUrl(value) {\n  const parsed = parseHttpUrl(value);\n  if (!parsed) {\n    return String(value || '').trim().toLowerCase();\n  }\n  let query = '';\n  if (parsed.search && parsed.search.length > 1) {\n    const kept = parsed.search\n      .slice(1)\n      .split('&')\n      .filter(Boolean)\n      .filter(part => {\n        const eq = part.indexOf('=');\n        const key = (eq >= 0 ? part.slice(0, eq) : part).toLowerCase();\n        return !/^(utm_source|utm_medium|utm_campaign|utm_term|utm_content)$/.test(key);\n      });\n    if (kept.length > 0) {\n      query = '?' + kept.join('&');\n    }\n  }\n  const cleanPath = parsed.pathname.replace(/\\/+$/, '');\n  return `${parsed.protocol}//${parsed.authority}${cleanPath}${query}`.toLowerCase();\n}\n\nfunction normalizeSlideBody(slideText) {\n  return String(slideText || '')\n    .replace(/^slide\\s*\\d+\\s*[:\\-—.]\\s*/i, '')\n    .toLowerCase()\n    .replace(/[^\\p{L}\\p{N}\\s]/gu, ' ')\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction extractNumericTokens(text) {\n  const cleaned = String(text || '')\n    .replace(/\\bSlide\\s+[1-7]\\b/gi, ' ')\n    .replace(/Rumah123/gi, ' ');\n  const matches = cleaned.match(/\\b\\d+(?:[.,]\\d+)*%?\\b/g) || [];\n  return [...new Set(\n    matches\n      .map(t => t.replace(/[.,%]/g, ''))\n      .filter(digits => digits.length >= 2)\n  )];\n}\n\nfunction normalizeNumericCorpus(text) {\n  const raw = String(text || '').toLowerCase();\n  const flatDigits = raw.replace(/(\\d)[.,](?=\\d)/g, '$1');\n  const expanded = flatDigits\n    .replace(/(\\d+)\\s*ribu\\b/g, (_, n) => String(Number(n) * 1000))\n    .replace(/(\\d+)\\s*juta\\b/g, (_, n) => String(Number(n) * 1000000));\n  return raw + ' ' + flatDigits + ' ' + expanded;\n}\n\nlet inputArticles = [];\ntry {\n  inputArticles = $('Extract Article Content').all().map(item => item.json);\n} catch {\n  inputArticles = [];\n}\nconst inputByUrl = new Map(\n  inputArticles\n    .filter(a => a && a.source_url)\n    .map(a => [normalizeUrl(a.source_url), a])\n);\n\nconst generatedAt = new Date().toISOString();\n\nconst validated = posts.map((post, index) => {\n  // === 1. STRUCTURAL VALIDATION ===\n  const structuralErrors = [];\n\n  if (!post.source_name || typeof post.source_name !== 'string' || !post.source_name.trim()) {\n    structuralErrors.push(\"Missing source name\");\n  }\n  if (!post.source_title || typeof post.source_title !== 'string' || !post.source_title.trim()) {\n    structuralErrors.push(\"Missing source title\");\n  }\n  const urlValid = isValidHttpUrl(post.source_url);\n  if (!post.source_url || !urlValid) {\n    structuralErrors.push(\"Missing or invalid source URL\");\n  }\n  if (!post.content_angle || typeof post.content_angle !== 'string' || !post.content_angle.trim()) {\n    structuralErrors.push(\"Missing content angle\");\n  }\n\n  const slides = Array.isArray(post.slides) ? post.slides : [];\n  if (slides.length !== 7) {\n    structuralErrors.push(\"Carousel must contain exactly 7 slides\");\n  } else {\n    const normalizedBodies = [];\n    for (let sIdx = 0; sIdx < slides.length; sIdx++) {\n      const s = slides[sIdx];\n      if (typeof s !== 'string' || normalizeSlideBody(s).length < 15) {\n        structuralErrors.push(`Slide ${sIdx + 1} lacks substantive content`);\n      } else {\n        normalizedBodies.push(normalizeSlideBody(s));\n      }\n    }\n    if (normalizedBodies.length === 7 && new Set(normalizedBodies).size < 7) {\n      structuralErrors.push(\"Duplicate slide content detected\");\n    }\n  }\n\n  if (!post.caption || typeof post.caption !== 'string' || post.caption.trim().length < 30) {\n    structuralErrors.push(\"Missing or too short caption\");\n  }\n\n  if (!Array.isArray(post.hashtags)) {\n    structuralErrors.push(\"Hashtags must be an array\");\n  } else if (post.hashtags.length < 5 || post.hashtags.length > 10) {\n    structuralErrors.push(\"Hashtags must contain 5-10 items\");\n  } else if (post.hashtags.some(tag => typeof tag !== 'string' || !/^#[\\p{L}\\p{N}_]+$/u.test(tag.trim()))) {\n    structuralErrors.push(\"All hashtags must be valid #tags\");\n  }\n\n  const factNotes = typeof post.fact_check_notes === 'string' ? post.fact_check_notes.trim() : '';\n  if (!factNotes || factNotes.length < 50) {\n    structuralErrors.push(\"Missing or overly brief fact-check notes\");\n  } else if (\n    /^angka\\b.*sesuai/i.test(factNotes) &&\n    !/terverifikasi|belum dapat diverifikasi|tidak tersedia/i.test(factNotes)\n  ) {\n    structuralErrors.push(\"fact_check_notes must audit main claims, not just state numbers match\");\n  }\n\n  // === 2. SOURCE TRACEABILITY ===\n  const normalizedPostUrl = normalizeUrl(post.source_url);\n  const matchedSource = inputByUrl.size > 0 ? (inputByUrl.get(normalizedPostUrl) || null) : null;\n  const urlMatchesInput = inputByUrl.size > 0 ? Boolean(matchedSource) : null;\n\n  const traceabilityErrors = [];\n  if (urlMatchesInput === false) {\n    traceabilityErrors.push(\"Source URL does not match any input article\");\n  }\n\n  const sourceTraceability = {\n    url_valid: urlValid,\n    url_matches_input: urlMatchesInput,\n    matched_input_title: matchedSource?.source_title || null,\n    http_status: matchedSource?.http_status ?? null,\n    fetch_status: matchedSource?.fetch_status || 'unknown',\n    content_source: matchedSource?.content_source || 'unknown',\n    content_status: matchedSource?.content_status || 'unknown',\n    fetch_note: matchedSource?.fetch_note || null\n  };\n\n  // === 3. FACTUAL VERIFICATION (explicitly non-claiming; spot-checks only) ===\n  const verificationErrors = [];\n  if (post.verification_status !== 'needs_human_review') {\n    verificationErrors.push(\"verification_status must be needs_human_review (automated checks cannot mark content as verified)\");\n  }\n\n  const sourceCorpusText = matchedSource\n    ? [matchedSource.source_title, matchedSource.extracted_content, matchedSource.rss_snippet].filter(Boolean).join(' ')\n    : '';\n  const normalizedSourceCorpus = sourceCorpusText ? normalizeNumericCorpus(sourceCorpusText) : '';\n\n  const generatedBodyText = [\n    post.content_angle || '',\n    ...slides,\n    post.caption || ''\n  ].join(' ');\n\n  const ungroundedNumberWarnings = matchedSource\n    ? extractNumericTokens(generatedBodyText).filter(numDigits => !normalizedSourceCorpus.includes(numDigits))\n    : [];\n\n  const factualVerification = {\n    status: 'pending_human_verification',\n    automated_checks_performed: [\n      'source_url_traceability',\n      'fact_check_notes_substantiveness',\n      'source_sufficiency_check',\n      'numeric_token_spot_check'\n    ],\n    source_information_sufficient: matchedSource ? matchedSource.content_status === 'sufficient' : null,\n    ungrounded_number_warnings: ungroundedNumberWarnings,\n    note: 'Validasi otomatis hanya memeriksa struktur, keterlacakan sumber, dan spot-check angka; kebenaran faktual penuh tetap wajib diverifikasi editor manusia.'\n  };\n\n  // === 4. HUMAN REVIEW READINESS ===\n  const reviewFlags = [];\n  if (matchedSource?.content_status === 'limited') {\n    reviewFlags.push('Konten sumber terbatas (hanya ringkasan RSS / ekstraksi pendek); tidak siap publikasi sebelum dilengkapi/ditinjau.');\n  }\n  if (ungroundedNumberWarnings.length > 0) {\n    reviewFlags.push(`Angka berpotensi tidak ditemukan di sumber: ${ungroundedNumberWarnings.join(', ')}`);\n  }\n  if (typeof slides[5] === 'string' && /(simak terus|kunjungi rumah123|baca selengkapnya|jangan lewatkan)/i.test(slides[5])) {\n    reviewFlags.push('Slide 6 terindikasi masih bernada teaser/promosi.');\n  }\n  if (typeof post.caption === 'string' && /#[\\p{L}\\p{N}_]+/u.test(post.caption)) {\n    reviewFlags.push('Caption masih mengandung hashtag (seharusnya hanya di field hashtags).');\n  }\n\n  const errors = [...structuralErrors, ...traceabilityErrors, ...verificationErrors];\n  if (errors.length > 0) {\n    reviewFlags.push(`Error validasi: ${errors.join('; ')}`);\n  }\n\n  const enforcedVerificationStatus = 'needs_human_review';\n  const validationStatus = errors.length === 0 ? 'passed' : 'failed';\n  const readyForHumanReview = errors.length === 0 && post.verification_status === 'needs_human_review';\n  const contentSufficient = matchedSource ? matchedSource.content_status === 'sufficient' : false;\n\n  const reviewPriority =\n    errors.length > 0 ||\n    matchedSource?.content_status === 'limited' ||\n    ungroundedNumberWarnings.length > 0 ||\n    reviewFlags.length > 0\n      ? 'high'\n      : 'normal';\n\n  return {\n    json: {\n      post_number: index + 1,\n      generated_at: generatedAt,\n      ...post,\n      verification_status: enforcedVerificationStatus,\n      validation_status: validationStatus,\n      validation_errors: errors,\n      ready_for_human_review: readyForHumanReview,\n      structural_validation: {\n        status: structuralErrors.length === 0 ? 'passed' : 'failed',\n        errors: structuralErrors\n      },\n      source_traceability: sourceTraceability,\n      factual_verification: factualVerification,\n      human_review_readiness: {\n        ready: readyForHumanReview,\n        ready_to_publish: false,\n        content_sufficient_for_full_carousel: contentSufficient,\n        requires_human_review: true,\n        review_priority: reviewPriority,\n        review_flags: reviewFlags\n      }\n    }\n  };\n});\n\nreturn validated;\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1392,
-        320
+        1760,
+        304
       ],
-      "id": "65c841cc-fa70-44e3-9404-c8837f91637d",
+      "id": "cf33cac0-2830-4668-929b-555fcaa6046b",
       "name": "Validate AI Content"
     },
     {
@@ -123,10 +123,10 @@
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.2,
       "position": [
-        1520,
-        144
+        1888,
+        128
       ],
-      "id": "c10412c8-670b-4943-9a3b-3cdccf7778a0",
+      "id": "f576d433-88a5-4e5e-be90-2def4d72d774",
       "name": "Convert to File"
     },
     {
@@ -138,10 +138,10 @@
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1.1,
       "position": [
-        1696,
-        160
+        2064,
+        144
       ],
-      "id": "d9bfa419-709b-48aa-ac25-2c72a0fa71ca",
+      "id": "b8bfef7b-da80-435e-9fd9-8849d1f066c8",
       "name": "Read/Write Files from Disk"
     },
     {
@@ -152,10 +152,10 @@
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1.1,
       "position": [
-        496,
-        320
+        864,
+        304
       ],
-      "id": "e27e8c28-1149-424f-b4d0-61f1229146c9",
+      "id": "c6568927-aea6-4e69-8e42-c3d4ead551d7",
       "name": "Read/Write Files from Disk1",
       "executeOnce": true
     },
@@ -167,10 +167,10 @@
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.2,
       "position": [
-        672,
-        320
+        1040,
+        304
       ],
-      "id": "9a5706bd-c2d9-41eb-82bd-31ec407c2f01",
+      "id": "4700cc0d-d52a-48ef-a9d7-412c9b5d353c",
       "name": "Extract from File"
     },
     {
@@ -178,23 +178,23 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.3,
       "position": [
-        800,
-        144
+        1168,
+        128
       ],
-      "id": "1a7ad4d3-e3b5-458e-b741-9034779a7cd9",
+      "id": "e4628660-0be4-4ff1-8344-c78ad78b6d8d",
       "name": "Merge1"
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\n\n// Normalisasi URL (konsisten untuk URL historis dan URL masuk)\nfunction normalizeUrl(value) {\n  const raw = String(value || '').trim();\n  if (!raw) return '';\n  try {\n    const parsed = new URL(raw);\n    parsed.hash = '';\n    for (const key of [...parsed.searchParams.keys()]) {\n      if (/^(utm_source|utm_medium|utm_campaign|utm_term|utm_content)$/i.test(key)) {\n        parsed.searchParams.delete(key);\n      }\n    }\n    return parsed.toString().replace(/\\/$/, '').toLowerCase();\n  } catch {\n    return raw\n      .split('#')[0]\n      .replace(\n        /([?&])(utm_source|utm_medium|utm_campaign|utm_term|utm_content)=[^&]*/gi,\n        '$1'\n      )\n      .replace(/[?&]+/g, m => m[0])\n      .replace(/\\?&/, '?')\n      .replace(/[?&]$/, '')\n      .replace(/\\/$/, '')\n      .toLowerCase();\n  }\n}\n\n// Ambil riwayat URL dengan strategi konsisten:\n// 1. Struktur standar hasil Convert to File1: item.json.data = [{ processed_urls: [...] }]\n// 2. Fallback bootstrap objek manual: item.json.data = { processed_urls: [...] }\nfunction extractProcessedUrls(inputItems) {\n  for (const item of inputItems) {\n    const data = item.json?.data;\n    if (Array.isArray(data) && Array.isArray(data[0]?.processed_urls)) {\n      return data[0].processed_urls;\n    }\n    if (data && !Array.isArray(data) && Array.isArray(data.processed_urls)) {\n      return data.processed_urls;\n    }\n  }\n  return [];\n}\n\n// Ambil artikel RSS\nconst articles = items.filter(item =>\n  typeof item.json.url === 'string' &&\n  item.json.url.trim() !== ''\n);\n\nconst processedUrls = new Set(\n  extractProcessedUrls(items)\n    .filter(url => typeof url === 'string' && url.trim() !== '')\n    .map(normalizeUrl)\n    .filter(Boolean)\n);\n\n// Filter artikel yang belum pernah diproses\nconst newArticles = articles.filter(article =>\n  !processedUrls.has(normalizeUrl(article.json.url))\n);\n\nreturn newArticles;\n"
+        "jsCode": "const items = $input.all();\n\nfunction parseHttpUrl(value) {\n  const raw = String(value || '').trim();\n  if (!raw || /\\s/.test(raw)) return null;\n  const match = raw.match(/^(https?):\\/\\/([^\\/?#]+)(\\/[^?#]*)?(\\?[^#]*)?(#.*)?$/i);\n  if (!match) return null;\n  const protocol = match[1].toLowerCase() + ':';\n  const authority = match[2];\n  const hostPort = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;\n  const host = hostPort.replace(/:\\d+$/, '').toLowerCase();\n  if (!host || !host.includes('.') || host.startsWith('.') || host.endsWith('.') || host.includes('..')) {\n    return null;\n  }\n  if (!/^[a-z0-9.-]+$/i.test(host)) return null;\n  const portMatch = hostPort.match(/:(\\d+)$/);\n  if (portMatch) {\n    const port = Number(portMatch[1]);\n    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;\n  }\n  return {\n    protocol,\n    host,\n    authority: hostPort.toLowerCase(),\n    pathname: match[3] || '',\n    search: match[4] || '',\n    hash: match[5] || ''\n  };\n}\n\nfunction isValidHttpUrl(value) {\n  return parseHttpUrl(value) !== null;\n}\n\nfunction normalizeUrl(value) {\n  const parsed = parseHttpUrl(value);\n  if (!parsed) {\n    return String(value || '').trim().toLowerCase();\n  }\n  let query = '';\n  if (parsed.search && parsed.search.length > 1) {\n    const kept = parsed.search\n      .slice(1)\n      .split('&')\n      .filter(Boolean)\n      .filter(part => {\n        const eq = part.indexOf('=');\n        const key = (eq >= 0 ? part.slice(0, eq) : part).toLowerCase();\n        return !/^(utm_source|utm_medium|utm_campaign|utm_term|utm_content)$/.test(key);\n      });\n    if (kept.length > 0) {\n      query = '?' + kept.join('&');\n    }\n  }\n  const cleanPath = parsed.pathname.replace(/\\/+$/, '');\n  return `${parsed.protocol}//${parsed.authority}${cleanPath}${query}`.toLowerCase();\n}\n\n// Ambil riwayat URL dengan strategi konsisten:\n// 1. Struktur standar hasil Convert to File1: item.json.data = [{ processed_urls: [...] }]\n// 2. Fallback bootstrap objek manual: item.json.data = { processed_urls: [...] }\nfunction extractProcessedUrls(inputItems) {\n  for (const item of inputItems) {\n    const data = item.json?.data;\n    if (Array.isArray(data) && Array.isArray(data[0]?.processed_urls)) {\n      return data[0].processed_urls;\n    }\n    if (data && !Array.isArray(data) && Array.isArray(data.processed_urls)) {\n      return data.processed_urls;\n    }\n  }\n  return [];\n}\n\n// Ambil artikel RSS\nconst articles = items.filter(item =>\n  typeof item.json.url === 'string' &&\n  item.json.url.trim() !== ''\n);\n\nconst processedUrls = new Set(\n  extractProcessedUrls(items)\n    .filter(url => typeof url === 'string' && url.trim() !== '')\n    .map(normalizeUrl)\n    .filter(Boolean)\n);\n\n// Filter artikel yang belum pernah diproses, urutkan terbaru lebih dulu, lalu batasi maks 5 artikel\nconst newArticles = articles\n  .filter(article => !processedUrls.has(normalizeUrl(article.json.url)))\n  .sort((a, b) => {\n    const timeA = Date.parse(a.json.published || a.json.isoDate || a.json.pubDate || '') || 0;\n    const timeB = Date.parse(b.json.published || b.json.isoDate || b.json.pubDate || '') || 0;\n    return timeB - timeA;\n  })\n  .slice(0, 5);\n\nreturn newArticles;\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        944,
-        320
+        1312,
+        304
       ],
-      "id": "c97d0996-04b7-4703-9d08-bcce7925cdb7",
+      "id": "f113722d-2295-462d-aa47-3c8198e43d65",
       "name": "Deduplicate Articles",
       "alwaysOutputData": true
     },
@@ -205,10 +205,10 @@
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        1584,
-        384
+        1952,
+        368
       ],
-      "id": "94934dd5-66ca-4ada-bae9-7c350e3c5b63",
+      "id": "15a0b2f3-3ab2-4c51-8b0f-cf104ab2b900",
       "name": "Prepare Processed URLs"
     },
     {
@@ -219,10 +219,10 @@
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1.1,
       "position": [
-        1648,
-        672
+        2016,
+        656
       ],
-      "id": "2576e3ec-47f6-4315-8de6-9ac1d7707986",
+      "id": "bfd2e214-a4f9-471a-b6a5-4573e5f4097a",
       "name": "Read/Write Files from Disk2",
       "executeOnce": true
     },
@@ -234,10 +234,10 @@
       "type": "n8n-nodes-base.extractFromFile",
       "typeVersion": 1.2,
       "position": [
-        1808,
-        672
+        2176,
+        656
       ],
-      "id": "5c7fee5b-51fc-4def-bf57-86c483863023",
+      "id": "7e325e54-ca7e-44b8-be9f-bb64ddb58c92",
       "name": "Extract from File1"
     },
     {
@@ -245,23 +245,23 @@
       "type": "n8n-nodes-base.merge",
       "typeVersion": 3.3,
       "position": [
-        1952,
-        400
+        2320,
+        384
       ],
-      "id": "d74be99e-de36-468a-b98a-9e901de2cef0",
+      "id": "d75d0011-9e3d-40e5-b0e9-37b59ceb66b7",
       "name": "Merge History"
     },
     {
       "parameters": {
-        "jsCode": "const items = $input.all();\n\n// Normalisasi URL (konsisten dengan Deduplicate Articles)\nfunction normalizeUrl(value) {\n  const raw = String(value || '').trim();\n  if (!raw) return '';\n  try {\n    const parsed = new URL(raw);\n    parsed.hash = '';\n    for (const key of [...parsed.searchParams.keys()]) {\n      if (/^(utm_source|utm_medium|utm_campaign|utm_term|utm_content)$/i.test(key)) {\n        parsed.searchParams.delete(key);\n      }\n    }\n    return parsed.toString().replace(/\\/$/, '').toLowerCase();\n  } catch {\n    return raw\n      .split('#')[0]\n      .replace(\n        /([?&])(utm_source|utm_medium|utm_campaign|utm_term|utm_content)=[^&]*/gi,\n        '$1'\n      )\n      .replace(/[?&]+/g, m => m[0])\n      .replace(/\\?&/, '?')\n      .replace(/[?&]$/, '')\n      .replace(/\\/$/, '')\n      .toLowerCase();\n  }\n}\n\n// Ambil riwayat URL dengan strategi konsisten (identik dengan Deduplicate Articles):\n// 1. Struktur standar hasil Convert to File1: item.json.data = [{ processed_urls: [...] }]\n// 2. Fallback bootstrap objek manual: item.json.data = { processed_urls: [...] }\nfunction extractProcessedUrls(inputItems) {\n  for (const item of inputItems) {\n    const data = item.json?.data;\n    if (Array.isArray(data) && Array.isArray(data[0]?.processed_urls)) {\n      return data[0].processed_urls;\n    }\n    if (data && !Array.isArray(data) && Array.isArray(data.processed_urls)) {\n      return data.processed_urls;\n    }\n  }\n  return [];\n}\n\nconst newItem = items.find(item =>\n  Array.isArray(item.json?.new_processed_urls)\n);\n\nconst oldUrls = extractProcessedUrls(items)\n  .filter(url => typeof url === 'string' && url.trim() !== '')\n  .map(normalizeUrl)\n  .filter(Boolean);\n\nconst newUrls = (newItem?.json?.new_processed_urls || [])\n  .filter(url => typeof url === 'string' && url.trim() !== '')\n  .map(normalizeUrl)\n  .filter(Boolean);\n\nconst oldSet = new Set(oldUrls);\nconst combined = [...new Set([...oldUrls, ...newUrls])];\nconst newlyAddedCount = combined.length - oldSet.size;\n\nreturn [{\n  json: {\n    processed_urls: combined,\n    total_processed: combined.length,\n    newly_added: newlyAddedCount\n  }\n}];\n"
+        "jsCode": "const items = $input.all();\n\nfunction parseHttpUrl(value) {\n  const raw = String(value || '').trim();\n  if (!raw || /\\s/.test(raw)) return null;\n  const match = raw.match(/^(https?):\\/\\/([^\\/?#]+)(\\/[^?#]*)?(\\?[^#]*)?(#.*)?$/i);\n  if (!match) return null;\n  const protocol = match[1].toLowerCase() + ':';\n  const authority = match[2];\n  const hostPort = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;\n  const host = hostPort.replace(/:\\d+$/, '').toLowerCase();\n  if (!host || !host.includes('.') || host.startsWith('.') || host.endsWith('.') || host.includes('..')) {\n    return null;\n  }\n  if (!/^[a-z0-9.-]+$/i.test(host)) return null;\n  const portMatch = hostPort.match(/:(\\d+)$/);\n  if (portMatch) {\n    const port = Number(portMatch[1]);\n    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;\n  }\n  return {\n    protocol,\n    host,\n    authority: hostPort.toLowerCase(),\n    pathname: match[3] || '',\n    search: match[4] || '',\n    hash: match[5] || ''\n  };\n}\n\nfunction isValidHttpUrl(value) {\n  return parseHttpUrl(value) !== null;\n}\n\nfunction normalizeUrl(value) {\n  const parsed = parseHttpUrl(value);\n  if (!parsed) {\n    return String(value || '').trim().toLowerCase();\n  }\n  let query = '';\n  if (parsed.search && parsed.search.length > 1) {\n    const kept = parsed.search\n      .slice(1)\n      .split('&')\n      .filter(Boolean)\n      .filter(part => {\n        const eq = part.indexOf('=');\n        const key = (eq >= 0 ? part.slice(0, eq) : part).toLowerCase();\n        return !/^(utm_source|utm_medium|utm_campaign|utm_term|utm_content)$/.test(key);\n      });\n    if (kept.length > 0) {\n      query = '?' + kept.join('&');\n    }\n  }\n  const cleanPath = parsed.pathname.replace(/\\/+$/, '');\n  return `${parsed.protocol}//${parsed.authority}${cleanPath}${query}`.toLowerCase();\n}\n\nfunction extractProcessedUrls(inputItems) {\n  for (const item of inputItems) {\n    const data = item.json?.data;\n    if (Array.isArray(data) && Array.isArray(data[0]?.processed_urls)) {\n      return data[0].processed_urls;\n    }\n    if (data && !Array.isArray(data) && Array.isArray(data.processed_urls)) {\n      return data.processed_urls;\n    }\n  }\n  return [];\n}\n\nconst newItem = items.find(item =>\n  Array.isArray(item.json?.new_processed_urls)\n);\n\nconst oldUrls = extractProcessedUrls(items)\n  .filter(url => typeof url === 'string' && url.trim() !== '')\n  .map(normalizeUrl)\n  .filter(Boolean);\n\nconst newUrls = (newItem?.json?.new_processed_urls || [])\n  .filter(url => typeof url === 'string' && url.trim() !== '')\n  .map(normalizeUrl)\n  .filter(Boolean);\n\nconst oldSet = new Set(oldUrls);\nconst combined = [...new Set([...oldUrls, ...newUrls])];\nconst newlyAddedCount = combined.length - oldSet.size;\n\nreturn [{\n  json: {\n    processed_urls: combined,\n    total_processed: combined.length,\n    newly_added: newlyAddedCount\n  }\n}];\n"
       },
       "type": "n8n-nodes-base.code",
       "typeVersion": 2,
       "position": [
-        2112,
-        400
+        2480,
+        384
       ],
-      "id": "cf5d5cad-e690-4d8c-b5c0-6be88d73ef0c",
+      "id": "f3c99a71-5aad-4ba9-a88b-eed6897039f7",
       "name": "Combine Processed URLs"
     },
     {
@@ -272,10 +272,10 @@
       "type": "n8n-nodes-base.convertToFile",
       "typeVersion": 1.2,
       "position": [
-        2256,
-        400
+        2624,
+        384
       ],
-      "id": "f191efaf-f05f-462d-80dc-b4dbc136180e",
+      "id": "ec1689a1-b196-494c-a4e7-cbaea46323d1",
       "name": "Convert to File1"
     },
     {
@@ -287,10 +287,10 @@
       "type": "n8n-nodes-base.readWriteFile",
       "typeVersion": 1.1,
       "position": [
-        2416,
-        400
+        2784,
+        384
       ],
-      "id": "fc5433b8-cc0f-4148-9217-62ee210a0787",
+      "id": "77e8e6d1-92f8-4bd9-b16f-a5ddb3660343",
       "name": "Read/Write Files from Disk3"
     },
     {
@@ -322,11 +322,71 @@
       "type": "n8n-nodes-base.if",
       "typeVersion": 2.4,
       "position": [
-        1088,
-        160
+        1456,
+        144
       ],
-      "id": "9ca7152a-402c-4fd8-b7cc-788985f3b7c1",
+      "id": "eab38e3b-542e-4b23-bfbe-c43b879a4d05",
       "name": "If"
+    },
+    {
+      "parameters": {
+        "url": "={{ $json.url }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "User-Agent",
+              "value": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            },
+            {
+              "name": "Accept",
+              "value": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8"
+            },
+            {
+              "name": "Accept-Language",
+              "value": "id-ID,id;q=0.9,en-US;q=0.8,en;q=0.7"
+            }
+          ]
+        },
+        "options": {
+          "redirect": {
+            "redirect": {
+              "maxRedirects": 5
+            }
+          },
+          "response": {
+            "response": {
+              "fullResponse": true,
+              "neverError": true,
+              "responseFormat": "text",
+              "outputPropertyName": "html_body"
+            }
+          },
+          "timeout": 15000
+        }
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.5,
+      "position": [
+        1568,
+        128
+      ],
+      "id": "d56d7ae9-0a04-45bd-80aa-fd0e041f8d0a",
+      "name": "Fetch Full Article",
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const fetchedItems = $input.all();\n\nlet sourceItems = [];\ntry {\n  sourceItems = $('If').all();\n} catch {\n  sourceItems = [];\n}\n\nfunction resolvePairedSource(item, index) {\n  const paired = item.pairedItem;\n  if (typeof paired?.item === 'number' && sourceItems[paired.item]) {\n    return sourceItems[paired.item].json;\n  }\n  if (Array.isArray(paired) && typeof paired[0]?.item === 'number' && sourceItems[paired[0].item]) {\n    return sourceItems[paired[0].item].json;\n  }\n  if (sourceItems[index]) {\n    return sourceItems[index].json;\n  }\n  return item.json || {};\n}\n\nfunction decodeHtmlEntities(text) {\n  const named = {\n    nbsp: ' ',\n    amp: '&',\n    lt: '<',\n    gt: '>',\n    quot: '\"',\n    apos: \"'\",\n    '#39': \"'\",\n    ldquo: '\"',\n    rdquo: '\"',\n    lsquo: \"'\",\n    rsquo: \"'\",\n    ndash: '-',\n    mdash: '-',\n    hellip: '...'\n  };\n  return String(text || '')\n    .replace(/&([a-z]+|#\\d+|#x[0-9a-f]+);/gi, (match, entity) => {\n      const lower = entity.toLowerCase();\n      if (named[lower]) return named[lower];\n      if (lower.startsWith('#x')) {\n        const cp = Number.parseInt(lower.slice(2), 16);\n        return Number.isFinite(cp) ? String.fromCodePoint(cp) : ' ';\n      }\n      if (lower.startsWith('#')) {\n        const cp = Number.parseInt(lower.slice(1), 10);\n        return Number.isFinite(cp) ? String.fromCodePoint(cp) : ' ';\n      }\n      return ' ';\n    });\n}\n\nfunction cleanPlainText(value) {\n  return decodeHtmlEntities(String(value || '').replace(/<[^>]*>/g, ' '))\n    .replace(/\\s+/g, ' ')\n    .trim();\n}\n\nfunction parseHttpUrl(value) {\n  const raw = String(value || '').trim();\n  if (!raw || /\\s/.test(raw)) return null;\n  const match = raw.match(/^(https?):\\/\\/([^\\/?#]+)(\\/[^?#]*)?(\\?[^#]*)?(#.*)?$/i);\n  if (!match) return null;\n  const protocol = match[1].toLowerCase() + ':';\n  const authority = match[2];\n  const hostPort = authority.includes('@') ? authority.slice(authority.lastIndexOf('@') + 1) : authority;\n  const host = hostPort.replace(/:\\d+$/, '').toLowerCase();\n  if (!host || !host.includes('.') || host.startsWith('.') || host.endsWith('.') || host.includes('..')) {\n    return null;\n  }\n  if (!/^[a-z0-9.-]+$/i.test(host)) return null;\n  const portMatch = hostPort.match(/:(\\d+)$/);\n  if (portMatch) {\n    const port = Number(portMatch[1]);\n    if (!Number.isInteger(port) || port < 1 || port > 65535) return null;\n  }\n  return {\n    protocol,\n    host,\n    authority: hostPort.toLowerCase(),\n    pathname: match[3] || '',\n    search: match[4] || '',\n    hash: match[5] || ''\n  };\n}\n\nfunction isValidHttpUrl(value) {\n  return parseHttpUrl(value) !== null;\n}\n\nfunction normalizeUrl(value) {\n  const parsed = parseHttpUrl(value);\n  if (!parsed) {\n    return String(value || '').trim().toLowerCase();\n  }\n  let query = '';\n  if (parsed.search && parsed.search.length > 1) {\n    const kept = parsed.search\n      .slice(1)\n      .split('&')\n      .filter(Boolean)\n      .filter(part => {\n        const eq = part.indexOf('=');\n        const key = (eq >= 0 ? part.slice(0, eq) : part).toLowerCase();\n        return !/^(utm_source|utm_medium|utm_campaign|utm_term|utm_content)$/.test(key);\n      });\n    if (kept.length > 0) {\n      query = '?' + kept.join('&');\n    }\n  }\n  const cleanPath = parsed.pathname.replace(/\\/+$/, '');\n  return `${parsed.protocol}//${parsed.authority}${cleanPath}${query}`.toLowerCase();\n}\n\nfunction inferSourceName(rawUrl, fallbackName) {\n  const parsed = parseHttpUrl(rawUrl);\n  if (parsed) {\n    if (parsed.host.includes('detik.com')) return 'Detik Properti';\n    if (parsed.host.includes('antaranews.com')) return 'ANTARA News';\n    return fallbackName && fallbackName !== 'Sumber Berita'\n      ? fallbackName\n      : parsed.host.replace(/^www\\./, '');\n  }\n  return fallbackName || 'Sumber Berita';\n}\n\nfunction extractBalancedDivByClass(html, classAttrRegex) {\n  const openTagRegex = /<div\\b([^>]*)>/gi;\n  let match;\n  while ((match = openTagRegex.exec(html)) !== null) {\n    if (!classAttrRegex.test(match[1])) continue;\n    let depth = 1;\n    const tagScan = /<\\/?div\\b[^>]*>/gi;\n    tagScan.lastIndex = openTagRegex.lastIndex;\n    let t;\n    while ((t = tagScan.exec(html)) !== null) {\n      if (t[0].startsWith('</')) {\n        depth--;\n      } else if (!t[0].endsWith('/>')) {\n        depth++;\n      }\n      if (depth === 0) {\n        return html.slice(openTagRegex.lastIndex, t.index);\n      }\n    }\n    return html.slice(openTagRegex.lastIndex);\n  }\n  return '';\n}\n\nfunction stripClassDivs(html, classAttrRegex) {\n  let result = html;\n  let safety = 0;\n  while (safety++ < 30) {\n    const openTagRegex = /<div\\b([^>]*)>/gi;\n    let found = null;\n    let m;\n    while ((m = openTagRegex.exec(result)) !== null) {\n      if (classAttrRegex.test(m[1])) {\n        found = { start: m.index, contentStart: openTagRegex.lastIndex };\n        break;\n      }\n    }\n    if (!found) break;\n    let depth = 1;\n    const tagScan = /<\\/?div\\b[^>]*>/gi;\n    tagScan.lastIndex = found.contentStart;\n    let end = result.length;\n    let t;\n    while ((t = tagScan.exec(result)) !== null) {\n      if (t[0].startsWith('</')) depth--;\n      else if (!t[0].endsWith('/>')) depth++;\n      if (depth === 0) {\n        end = t.index + t[0].length;\n        break;\n      }\n    }\n    result = result.slice(0, found.start) + ' ' + result.slice(end);\n  }\n  return result;\n}\n\nfunction extractMainText(html) {\n  let cleaned = String(html || '')\n    .replace(/<!--[\\s\\S]*?-->/g, ' ')\n    .replace(/<(script|style|noscript|svg|nav|header|footer|aside|form|iframe|button|figure|figcaption)\\b[^>]*>[\\s\\S]*?<\\/\\1>/gi, ' ');\n\n  const classTargets = [\n    /class=\"[^\"]*detail__body-text[^\"]*\"/i,\n    /class=\"[^\"]*itp_bodycontent[^\"]*\"/i,\n    /class=\"[^\"]*post-content[^\"]*\"/i,\n    /class=\"[^\"]*wrap__article-detail-content[^\"]*\"/i\n  ];\n\n  let targetHtml = '';\n  let matchedContainer = false;\n  for (const clsRegex of classTargets) {\n    const candidate = extractBalancedDivByClass(cleaned, clsRegex);\n    if (candidate && candidate.length > 150) {\n      targetHtml = candidate;\n      matchedContainer = true;\n      break;\n    }\n  }\n\n  if (!targetHtml) {\n    const tagPatterns = [\n      /<article\\b[^>]*>([\\s\\S]*?)<\\/article>/i,\n      /<main\\b[^>]*>([\\s\\S]*?)<\\/main>/i\n    ];\n    for (const pattern of tagPatterns) {\n      const match = cleaned.match(pattern);\n      if (match && match[1] && match[1].length > 150) {\n        targetHtml = match[1];\n        matchedContainer = true;\n        break;\n      }\n    }\n  }\n  if (!targetHtml) {\n    targetHtml = cleaned;\n  }\n\n  targetHtml = stripClassDivs(\n    targetHtml,\n    /class=\"[^\"]*(?:linksisip|detail__body-tag|baca-juga|related|parallaxindetail)[^\"]*\"/i\n  );\n\n  const boilerplateRegex = /^(baca juga\\s*:|simak juga\\s*:|simak video|lihat juga\\s*:|advertisement|iklan|scroll to continue|halaman selanjutnya|tags\\s*:|topik terkait|ikuti berita|copyright|redaksi|pewarta\\s*:|editor\\s*:|\\(antara\\)|bagikan\\s*:)/i;\n  const paragraphs = [];\n  const pMatches = targetHtml.match(/<p\\b[^>]*>[\\s\\S]*?<\\/p>/gi) || [];\n\n  for (const p of pMatches) {\n    const text = cleanPlainText(p);\n    if (text.length < 30) continue;\n    if (boilerplateRegex.test(text)) continue;\n    paragraphs.push(text);\n  }\n\n  let combined = paragraphs.join('\\n\\n');\n\n  // Hanya izinkan fallback non-<p> jika berada di dalam container artikel yang jelas\n  if (matchedContainer && combined.length < 200) {\n    const fallbackText = cleanPlainText(\n      targetHtml.replace(/<\\/?(p|div|br|li|h[1-6]|tr)[^>]*>/gi, '\\n')\n    );\n    if (fallbackText.length > combined.length) {\n      combined = fallbackText;\n    }\n  }\n\n  if (combined.length > 6000) {\n    const slice = combined.slice(0, 6000);\n    const lastBoundary = Math.max(slice.lastIndexOf('\\n\\n'), slice.lastIndexOf('. '));\n    combined = (lastBoundary > 4000 ? slice.slice(0, lastBoundary + 1) : slice).trim();\n  }\n\n  return combined.trim();\n}\n\nfunction isBlockedPage(html, extractedText) {\n  const sample = String(html || '').slice(0, 8000).toLowerCase();\n  const blockSignals = [\n    'cf-browser-verification',\n    'attention required! | cloudflare',\n    'enable javascript and cookies to continue',\n    'verify you are human',\n    'g-recaptcha',\n    'hcaptcha',\n    'access denied'\n  ];\n  return blockSignals.some(sig => sample.includes(sig)) && extractedText.length < 400;\n}\n\nconst results = fetchedItems.map((item, index) => {\n  const meta = resolvePairedSource(item, index);\n  const sourceUrl = String(meta.url || item.json?.url || '').trim();\n  const sourceTitle = cleanPlainText(meta.title || item.json?.title || '');\n  const sourceName = inferSourceName(sourceUrl, meta.source_name || item.json?.source_name || '');\n  const published = meta.published || meta.isoDate || meta.pubDate || item.json?.published || '';\n  const rssSnippet = cleanPlainText(\n    meta.rss_snippet || meta.content || meta.contentSnippet || meta.description ||\n    item.json?.rss_snippet || item.json?.content || ''\n  );\n\n  const urlValid = isValidHttpUrl(sourceUrl);\n  const httpStatus = typeof item.json?.statusCode === 'number' ? item.json.statusCode : null;\n\n  const htmlBody = typeof item.json?.body === 'string'\n    ? item.json.body\n    : (typeof item.json?.html_body === 'string'\n      ? item.json.html_body\n      : (typeof item.json?.data === 'string' ? item.json.data : ''));\n\n  const fetchError = item.json?.error\n    ? (typeof item.json.error === 'string' ? item.json.error : (item.json.error.message || JSON.stringify(item.json.error)))\n    : '';\n\n  if (!urlValid) {\n    return {\n      json: {\n        source_name: sourceName,\n        source_title: sourceTitle,\n        source_url: sourceUrl,\n        url_valid: false,\n        http_status: null,\n        published,\n        rss_snippet: rssSnippet,\n        extracted_content: rssSnippet,\n        extracted_char_count: rssSnippet.length,\n        content_source: 'rss_snippet_only',\n        content_status: 'limited',\n        fetch_status: 'invalid_url',\n        fetch_note: 'URL artikel tidak valid; hanya menggunakan ringkasan RSS.'\n      }\n    };\n  }\n\n  if (fetchError || (httpStatus !== null && httpStatus >= 400)) {\n    const reason = fetchError || `HTTP status ${httpStatus}`;\n    return {\n      json: {\n        source_name: sourceName,\n        source_title: sourceTitle,\n        source_url: sourceUrl,\n        url_valid: true,\n        http_status: httpStatus,\n        published,\n        rss_snippet: rssSnippet,\n        extracted_content: rssSnippet,\n        extracted_char_count: rssSnippet.length,\n        content_source: 'rss_snippet_only',\n        content_status: 'limited',\n        fetch_status: httpStatus !== null && httpStatus >= 400 ? 'http_error' : 'fetch_failed',\n        fetch_note: `URL valid, tetapi gagal mengambil halaman sumber (${reason}); hanya menggunakan ringkasan RSS.`\n      }\n    };\n  }\n\n  if (!htmlBody.trim()) {\n    return {\n      json: {\n        source_name: sourceName,\n        source_title: sourceTitle,\n        source_url: sourceUrl,\n        url_valid: true,\n        http_status: httpStatus,\n        published,\n        rss_snippet: rssSnippet,\n        extracted_content: rssSnippet,\n        extracted_char_count: rssSnippet.length,\n        content_source: 'rss_snippet_only',\n        content_status: 'limited',\n        fetch_status: 'empty_response',\n        fetch_note: 'URL valid, tetapi halaman sumber mengembalikan respons kosong; hanya menggunakan ringkasan RSS.'\n      }\n    };\n  }\n\n  const extractedText = extractMainText(htmlBody);\n\n  if (isBlockedPage(htmlBody, extractedText)) {\n    return {\n      json: {\n        source_name: sourceName,\n        source_title: sourceTitle,\n        source_url: sourceUrl,\n        url_valid: true,\n        http_status: httpStatus,\n        published,\n        rss_snippet: rssSnippet,\n        extracted_content: rssSnippet,\n        extracted_char_count: rssSnippet.length,\n        content_source: 'rss_snippet_only',\n        content_status: 'limited',\n        fetch_status: 'blocked_or_captcha',\n        fetch_note: 'URL valid, tetapi halaman sumber terhalang proteksi anti-bot/akses; hanya menggunakan ringkasan RSS.'\n      }\n    };\n  }\n\n  if (extractedText.length < 250) {\n    return {\n      json: {\n        source_name: sourceName,\n        source_title: sourceTitle,\n        source_url: sourceUrl,\n        url_valid: true,\n        http_status: httpStatus,\n        published,\n        rss_snippet: rssSnippet,\n        extracted_content: rssSnippet,\n        extracted_char_count: rssSnippet.length,\n        content_source: 'rss_snippet_only',\n        content_status: 'limited',\n        fetch_status: 'empty_or_thin_html',\n        fetch_note: `URL valid dan halaman berhasil diakses, tetapi isi utama artikel tidak dapat diekstrak atau terlalu pendek (${extractedText.length} karakter); hanya menggunakan ringkasan RSS.`\n      }\n    };\n  }\n\n  return {\n    json: {\n      source_name: sourceName,\n      source_title: sourceTitle,\n      source_url: sourceUrl,\n      url_valid: true,\n      http_status: httpStatus,\n      published,\n      rss_snippet: rssSnippet,\n      extracted_content: extractedText,\n      extracted_char_count: extractedText.length,\n      content_source: 'full_article',\n      content_status: 'sufficient',\n      fetch_status: 'ok',\n      fetch_note: 'URL valid dan konten utama artikel berhasil diekstrak dari halaman sumber.'\n    }\n  };\n});\n\nreturn results;\n"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1712,
+        128
+      ],
+      "id": "0196c401-edcb-4451-9acb-3c97fd7b18b3",
+      "name": "Extract Article Content"
     }
   ],
   "pinData": {},
@@ -553,6 +613,28 @@
       "main": [
         [
           {
+            "node": "Fetch Full Article",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Full Article": {
+      "main": [
+        [
+          {
+            "node": "Extract Article Content",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Extract Article Content": {
+      "main": [
+        [
+          {
             "node": "HTTP Request",
             "type": "main",
             "index": 0
@@ -566,11 +648,11 @@
     "executionOrder": "v1",
     "binaryMode": "separate"
   },
-  "versionId": "3916a866-7b22-4fc5-952b-25461c84df82",
+  "versionId": "243b261b-8af9-4503-8efe-4790df0f2b8c",
   "meta": {
     "instanceId": "dc57bae1269654ecafdeccb8002a21b21158cc6d1fbf648a14d748cb1e62379e"
   },
   "nodeGroups": [],
-  "id": "PXN4QDystxvs7ZgN",
+  "id": "AN6ZoukW71H0iAwA",
   "tags": []
 }
